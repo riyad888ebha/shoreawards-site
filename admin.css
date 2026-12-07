@@ -157,3 +157,19 @@ body.adm{--a-bg:#000;--a-side:#000;--a-card:#0a0a0a;--a-hi:#171717;--a-line:#232
 .meter i{display:block;height:100%;background:#fafafa}
 .kpi2 .kfoot{display:flex;justify-content:space-between;color:var(--a-mute);font-size:var(--t-0);gap:var(--s3);margin-top:var(--s2)}
 .chart [hidden]{display:none!important}
+/* ---- Polar-style type and shapes: light display weights, pill buttons, quiet grid ---- */
+.a-head h1{font-weight:400;font-size:clamp(2rem,4.4vw,3rem);letter-spacing:-.04em}
+.a-head p{font-size:var(--t-2);color:var(--a-mute);font-weight:400}
+.kpi2 .v b{font-weight:400}
+.kpi2 .t{font-weight:500}
+.a-card h2{font-weight:500}
+.adm .btn{border-radius:999px}
+.adm .btn.sm{padding:0 var(--s4)}
+.adm .input{border-radius:12px}
+.chartwrap{display:grid;gap:var(--s2)}
+.chart{height:104px}
+.chart .grid{stroke-dasharray:3 5;stroke:#262626}
+.chart .dot{position:absolute;width:9px;height:9px;margin:-4.5px 0 0 -4.5px;border-radius:50%;background:#fafafa;box-shadow:0 0 0 4px rgba(250,250,250,.16);pointer-events:none}
+.axis{display:flex;justify-content:space-between;color:var(--a-mute);font-size:12px}
+.chart .prev{stroke-dasharray:3 4}
+.a-nav a[aria-current="page"]{background:#171717}

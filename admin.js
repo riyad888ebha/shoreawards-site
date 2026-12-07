@@ -109,33 +109,59 @@
   const NS = "http://www.w3.org/2000/svg";
   const svg = (tag, attrs) => { const el = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs || {})) el.setAttribute(k, v); return el; };
   let gid = 0;
-  // Area chart: current period as a filled line, the period before as a dashed line, a crosshair with a tooltip on hover.
+  function mono(pts) {
+    // Monotone cubic curve (no overshoot), same idea as d3's curveMonotoneX.
+    const n = pts.length;
+    if (n < 2) return "";
+    const dx = [], dy = [], m = [];
+    for (let i = 0; i < n - 1; i++) { dx[i] = pts[i + 1][0] - pts[i][0]; dy[i] = pts[i + 1][1] - pts[i][1]; m[i] = dy[i] / dx[i]; }
+    const t = [m[0]];
+    for (let i = 1; i < n - 1; i++) t[i] = m[i - 1] * m[i] <= 0 ? 0 : (m[i - 1] + m[i]) / 2;
+    t[n - 1] = m[n - 2];
+    for (let i = 0; i < n - 1; i++) {
+      if (m[i] === 0) { t[i] = 0; t[i + 1] = 0; continue; }
+      const a = t[i] / m[i], b = t[i + 1] / m[i], s = a * a + b * b;
+      if (s > 9) { const k = 3 / Math.sqrt(s); t[i] = k * a * m[i]; t[i + 1] = k * b * m[i]; }
+    }
+    let d = "M" + pts[0][0].toFixed(1) + " " + pts[0][1].toFixed(1);
+    for (let i = 0; i < n - 1; i++) {
+      const h3 = dx[i] / 3;
+      d += " C" + (pts[i][0] + h3).toFixed(1) + " " + (pts[i][1] + t[i] * h3).toFixed(1) + " " + (pts[i + 1][0] - h3).toFixed(1) + " " + (pts[i + 1][1] - t[i + 1] * h3).toFixed(1) + " " + pts[i + 1][0].toFixed(1) + " " + pts[i + 1][1].toFixed(1);
+    }
+    return d;
+  }
+  // Area chart: smooth filled line for now, dashed line for the period before, dashed grid, crosshair with dots and a tooltip.
   function area(cur, prev, labels, unit, tall) {
-    const W = 400, Hh = tall ? 180 : 96, pad = 4, max = Math.max(1, ...cur, ...prev);
-    const x = (i) => pad + i * (W - pad * 2) / (cur.length - 1), y = (v) => Hh - pad - (v / max) * (Hh - pad * 2 - 6);
+    const W = 400, Hh = tall ? 180 : 104, pad = 4, max = Math.max(1, ...cur, ...prev);
+    const x = (i) => pad + i * (W - pad * 2) / (cur.length - 1), y = (v) => Hh - pad - (v / max) * (Hh - pad * 2 - 8);
     const id = "g" + (++gid);
-    const line = (a) => a.map((v, i) => (i ? "L" : "M") + x(i).toFixed(1) + " " + y(v).toFixed(1)).join(" ");
+    const pts = (a) => a.map((v, i) => [x(i), y(v)]);
     const box = h("div", { class: "chart" + (tall ? " tall" : ""), role: "img", "aria-label": unit + ", " + cur.length + " points, highest " + max });
     const s = svg("svg", { viewBox: "0 0 " + W + " " + Hh, preserveAspectRatio: "none" });
     const defs = svg("defs"), lg = svg("linearGradient", { id, x1: "0", y1: "0", x2: "0", y2: "1" });
-    lg.append(svg("stop", { offset: "0", "stop-color": "#fafafa", "stop-opacity": "0.22" }), svg("stop", { offset: "1", "stop-color": "#fafafa", "stop-opacity": "0" }));
+    lg.append(svg("stop", { offset: "0", "stop-color": "#fafafa", "stop-opacity": "0.28" }), svg("stop", { offset: "0.7", "stop-color": "#fafafa", "stop-opacity": "0.04" }), svg("stop", { offset: "1", "stop-color": "#fafafa", "stop-opacity": "0" }));
     defs.append(lg); s.append(defs);
     for (let k = 1; k <= 3; k++) s.append(svg("line", { x1: 0, x2: W, y1: Hh * k / 4, y2: Hh * k / 4, class: "grid" }));
-    if (prev && prev.some((v) => v)) s.append(svg("path", { d: line(prev), class: "prev", "vector-effect": "non-scaling-stroke" }));
-    s.append(svg("path", { d: line(cur) + " L" + x(cur.length - 1) + " " + Hh + " L" + x(0) + " " + Hh + " Z", fill: "url(#" + id + ")" }));
-    s.append(svg("path", { d: line(cur), class: "cur", "vector-effect": "non-scaling-stroke" }));
-    const cross = h("i", { class: "cross", hidden: true }), tip = h("div", { class: "tip", hidden: true });
-    box.append(s, cross, tip);
+    if (prev && prev.some((v) => v)) s.append(svg("path", { d: mono(pts(prev)), class: "prev", "vector-effect": "non-scaling-stroke" }));
+    const curD = mono(pts(cur));
+    s.append(svg("path", { d: curD + " L" + x(cur.length - 1) + " " + Hh + " L" + x(0) + " " + Hh + " Z", fill: "url(#" + id + ")" }));
+    s.append(svg("path", { d: curD, class: "cur", "vector-effect": "non-scaling-stroke" }));
+    const cross = h("i", { class: "cross", hidden: true }), dot = h("i", { class: "dot", hidden: true }), tip = h("div", { class: "tip", hidden: true });
+    const axis = h("div", { class: "axis", "aria-hidden": "true" }, h("span", {}, labels[0]), h("span", {}, labels[Math.floor(labels.length / 2)]), h("span", {}, "Now"));
+    box.append(s, cross, dot, tip);
+    const wrap = h("div", { class: "chartwrap" }, box, axis);
     box.addEventListener("pointermove", (e) => {
       const r = box.getBoundingClientRect(), i = Math.max(0, Math.min(cur.length - 1, Math.round((e.clientX - r.left) / r.width * (cur.length - 1))));
-      cross.style.left = (i / (cur.length - 1) * 100) + "%"; cross.hidden = false;
-      tip.hidden = false; tip.style.left = Math.min(r.width - 130, Math.max(0, i / (cur.length - 1) * r.width - 60)) + "px";
+      const left = i / (cur.length - 1) * 100;
+      cross.style.left = left + "%"; cross.hidden = false;
+      dot.style.left = left + "%"; dot.style.top = (y(cur[i]) / Hh * 100) + "%"; dot.hidden = false;
+      tip.hidden = false; tip.style.left = Math.min(r.width - 132, Math.max(0, left / 100 * r.width - 66)) + "px";
       tip.replaceChildren(h("b", {}, labels[i]), h("span", {}, h("em", {}, "Now"), cur[i]), prev ? h("span", {}, h("em", {}, "Before"), prev[i]) : null);
     });
-    box.addEventListener("pointerleave", () => { cross.hidden = true; tip.hidden = true; });
-    return box;
+    box.addEventListener("pointerleave", () => { cross.hidden = true; dot.hidden = true; tip.hidden = true; });
+    return wrap;
   }
-  function bars(values, labels, unit) {
+    function bars(values, labels, unit) {
     const max = Math.max(1, ...values);
     return h("div", { class: "bars", role: "img", "aria-label": unit + ", highest " + max }, values.map((v, i) => h("i", { class: v === max && v > 0 ? "hi" : "", style: "height:" + Math.max(4, Math.round(v / max * 100)) + "%", title: labels[i] + ": " + v })));
   }
@@ -187,7 +213,7 @@
     const greet = hr < 5 ? "Good night" : hr < 12 ? "Good morning" : hr < 18 ? "Good afternoon" : "Good evening";
     const oldest = D.votes.length ? new Date(D.votes[D.votes.length - 1].created_at).getTime() : Date.now();
     const complete = !D.more || oldest < Date.now() - 48 * 3600e3;
-    const hrLabels = Array.from({ length: 24 }, (_, i) => (24 - i) + " h ago");
+    const hrLabels = Array.from({ length: 24 }, (_, i) => (i === 23 ? "Last hour" : (23 - i) + "-" + (24 - i) + " h ago"));
     const vb = buckets(D.votes.map((x) => x.created_at));
     const gv = groupVoters(), nb = buckets(gv.map((g) => g.first));
     const perCat = D.cats.map((c) => (R.rows.filter((r) => r.category === c.id).reduce((s, r) => s + r.n, 0)));
