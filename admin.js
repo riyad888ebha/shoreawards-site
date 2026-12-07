@@ -89,15 +89,15 @@
 
   // 24 hourly buckets ending now, and the same for the 24 hours before.
   function buckets(times) {
-    const now = Date.now(), H = 3600e3, cur = new Array(24).fill(0);
-    let prev = 0;
+    const now = Date.now(), H = 3600e3, cur = new Array(24).fill(0), prev = new Array(24).fill(0);
     for (const iso of times) {
       const age = now - new Date(iso).getTime();
       if (age < 0) continue;
       if (age < 24 * H) cur[23 - Math.floor(age / H)] += 1;
-      else if (age < 48 * H) prev += 1;
+      else if (age < 48 * H) prev[23 - Math.floor((age - 24 * H) / H)] += 1;
     }
-    return { cur, total: cur.reduce((a, b) => a + b, 0), prev };
+    const sum = (a) => a.reduce((x, y) => x + y, 0);
+    return { cur, prevArr: prev, total: sum(cur), prev: sum(prev) };
   }
   function delta(cur, prev, ok) {
     if (!ok) return null;
@@ -106,12 +106,40 @@
     const p = Math.round((cur - prev) / prev * 100);
     return h("span", { class: "pill" + (p < 0 ? " down" : p === 0 ? " flat" : "") }, (p > 0 ? "+" : "") + p + "%");
   }
-  function spark(values, labels, unit) {
-    const max = Math.max(1, ...values);
-    return h("div", { class: "spark", role: "img", "aria-label": unit + " per bar, " + values.length + " bars, highest " + max },
-      values.map((v, i) => h("i", { class: v === max && v > 0 ? "hi" : "", style: "height:" + Math.max(5, Math.round(v / max * 100)) + "%", title: labels[i] + ": " + v })));
+  const NS = "http://www.w3.org/2000/svg";
+  const svg = (tag, attrs) => { const el = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs || {})) el.setAttribute(k, v); return el; };
+  let gid = 0;
+  // Area chart: current period as a filled line, the period before as a dashed line, a crosshair with a tooltip on hover.
+  function area(cur, prev, labels, unit, tall) {
+    const W = 400, Hh = tall ? 180 : 96, pad = 4, max = Math.max(1, ...cur, ...prev);
+    const x = (i) => pad + i * (W - pad * 2) / (cur.length - 1), y = (v) => Hh - pad - (v / max) * (Hh - pad * 2 - 6);
+    const id = "g" + (++gid);
+    const line = (a) => a.map((v, i) => (i ? "L" : "M") + x(i).toFixed(1) + " " + y(v).toFixed(1)).join(" ");
+    const box = h("div", { class: "chart" + (tall ? " tall" : ""), role: "img", "aria-label": unit + ", " + cur.length + " points, highest " + max });
+    const s = svg("svg", { viewBox: "0 0 " + W + " " + Hh, preserveAspectRatio: "none" });
+    const defs = svg("defs"), lg = svg("linearGradient", { id, x1: "0", y1: "0", x2: "0", y2: "1" });
+    lg.append(svg("stop", { offset: "0", "stop-color": "#fafafa", "stop-opacity": "0.22" }), svg("stop", { offset: "1", "stop-color": "#fafafa", "stop-opacity": "0" }));
+    defs.append(lg); s.append(defs);
+    for (let k = 1; k <= 3; k++) s.append(svg("line", { x1: 0, x2: W, y1: Hh * k / 4, y2: Hh * k / 4, class: "grid" }));
+    if (prev && prev.some((v) => v)) s.append(svg("path", { d: line(prev), class: "prev", "vector-effect": "non-scaling-stroke" }));
+    s.append(svg("path", { d: line(cur) + " L" + x(cur.length - 1) + " " + Hh + " L" + x(0) + " " + Hh + " Z", fill: "url(#" + id + ")" }));
+    s.append(svg("path", { d: line(cur), class: "cur", "vector-effect": "non-scaling-stroke" }));
+    const cross = h("i", { class: "cross", hidden: true }), tip = h("div", { class: "tip", hidden: true });
+    box.append(s, cross, tip);
+    box.addEventListener("pointermove", (e) => {
+      const r = box.getBoundingClientRect(), i = Math.max(0, Math.min(cur.length - 1, Math.round((e.clientX - r.left) / r.width * (cur.length - 1))));
+      cross.style.left = (i / (cur.length - 1) * 100) + "%"; cross.hidden = false;
+      tip.hidden = false; tip.style.left = Math.min(r.width - 130, Math.max(0, i / (cur.length - 1) * r.width - 60)) + "px";
+      tip.replaceChildren(h("b", {}, labels[i]), h("span", {}, h("em", {}, "Now"), cur[i]), prev ? h("span", {}, h("em", {}, "Before"), prev[i]) : null);
+    });
+    box.addEventListener("pointerleave", () => { cross.hidden = true; tip.hidden = true; });
+    return box;
   }
-  function timeLeft() {
+  function bars(values, labels, unit) {
+    const max = Math.max(1, ...values);
+    return h("div", { class: "bars", role: "img", "aria-label": unit + ", highest " + max }, values.map((v, i) => h("i", { class: v === max && v > 0 ? "hi" : "", style: "height:" + Math.max(4, Math.round(v / max * 100)) + "%", title: labels[i] + ": " + v })));
+  }
+    function timeLeft() {
     if (!D.closes) return "No close time";
     const ms = new Date(D.closes) - Date.now();
     if (ms <= 0) return "Closed";
@@ -139,7 +167,7 @@
   function draw() {
     const v = view(), focusId = document.activeElement && document.activeElement.id;
     const nav = h("nav", { class: "a-nav", "aria-label": "Sections" }, VIEWS.map(([id, label]) =>
-      h("a", { href: "#" + id, "aria-current": id === v ? "page" : null }, label, id === "voters" ? h("span", { class: "count" }, num.format(D.results.voters)) : null)));
+      h("a", { href: "admin/#" + id, "aria-current": id === v ? "page" : null }, label, id === "voters" ? h("span", { class: "count" }, num.format(D.results.voters)) : null)));
     const side = h("aside", { class: "a-side" },
       h("a", { class: "a-brand", href: "admin/" }, h("img", { src: "assets/shore-mark.webp", alt: "", width: "36", height: "36" }), h("span", {}, "Streamer Awards", h("small", {}, "Admin"))),
       nav,
@@ -165,11 +193,14 @@
     const perCat = D.cats.map((c) => (R.rows.filter((r) => r.category === c.id).reduce((s, r) => s + r.n, 0)));
     const avg = R.voters ? (R.votes / R.voters).toFixed(1) : "0.0";
     const kpi = (t, value, pill, chart, foot) => h("div", { class: "a-card kpi2" }, h("span", { class: "t" }, t), h("div", { class: "v" }, h("b", {}, value), pill), chart, h("div", { class: "kfoot" }, foot));
+    const first = D.votes.length ? new Date(D.votes[D.votes.length - 1].created_at).getTime() : Date.now();
+    const end = D.closes ? new Date(D.closes).getTime() : first, span = Math.max(1, end - first);
+    const pct = Math.max(0, Math.min(100, Math.round((Date.now() - first) / span * 100)));
     const kpis = h("div", { class: "a-kpis" },
-      kpi("Votes cast", num.format(R.votes), delta(vb.total, vb.prev, complete), spark(vb.cur, hrLabels, "Votes"), [h("span", {}, "By hour, last 24 h"), h("span", { class: "num" }, vb.total + " today")]),
-      kpi("Voters", num.format(R.voters), delta(nb.total, nb.prev, complete), spark(nb.cur, hrLabels, "New voters"), [h("span", {}, "New voters by hour"), h("span", { class: "num" }, nb.total + " today")]),
-      kpi("Picks per ballot", avg, null, spark(perCat, D.cats.map((c) => c.name), "Votes"), [h("span", {}, "Votes by category"), h("span", { class: "num" }, "of " + D.cats.length)]),
-      kpi("Time left", h("span", { id: "tl" }, timeLeft()), null, h("div", { class: "spark", "aria-hidden": "true" }), [h("span", {}, D.closes ? "Closes " + fmt.format(new Date(D.closes)) : "Set a close time in Settings"), h("a", { href: "#settings" }, "Change")]));
+      kpi("Votes cast", num.format(R.votes), delta(vb.total, vb.prev, complete), area(vb.cur, vb.prevArr, hrLabels, "Votes per hour"), [h("span", {}, "By hour"), h("span", { class: "num" }, "Previous " + vb.prev)]),
+      kpi("Voters", num.format(R.voters), delta(nb.total, nb.prev, complete), area(nb.cur, nb.prevArr, hrLabels, "New voters per hour"), [h("span", {}, "New by hour"), h("span", { class: "num" }, "Previous " + nb.prev)]),
+      kpi("Picks per ballot", avg, null, bars(perCat, D.cats.map((c) => c.name), "Votes by category"), [h("span", {}, "Votes by category"), h("span", { class: "num" }, "of " + D.cats.length)]),
+      kpi("Time left", h("span", { id: "tl" }, timeLeft()), null, h("div", { class: "meter", role: "img", "aria-label": pct + " percent of the voting period has passed" }, h("i", { style: "width:" + pct + "%" })), [h("span", {}, D.closes ? "Closes " + fmt.format(new Date(D.closes)) : "No close time"), h("a", { href: "admin/#settings" }, "Change")]));
 
     const lead = D.cats.map((c) => {
       const rows = R.rows.filter((r) => r.category === c.id).sort((a, b) => b.n - a.n);
@@ -184,8 +215,8 @@
       : h("p", { class: "empty" }, "No votes yet. They show up here as people vote.");
     return h("div", {}, head(greet + ".", "Here is how the awards stand right now."), kpis,
       h("div", { class: "a-grid" },
-        h("section", { class: "a-card" }, h("h2", {}, "Leaders", h("a", { href: "#results" }, "All results")), lead),
-        h("section", { class: "a-card" }, h("h2", {}, "Latest votes", h("a", { href: "#voters" }, "All voters")), feed)));
+        h("section", { class: "a-card" }, h("h2", {}, "Leaders", h("a", { href: "admin/#results" }, "All results")), lead),
+        h("section", { class: "a-card" }, h("h2", {}, "Latest votes", h("a", { href: "admin/#voters" }, "All voters")), feed)));
   }
 
   function results() {
@@ -193,7 +224,7 @@
     return h("div", {}, head("Results", R.votes + " votes from " + R.voters + " voters."),
       h("div", { class: "lb2" }, D.cats.map((c) => {
         const rows = R.rows.filter((r) => r.category === c.id).sort((a, b) => b.n - a.n), top = rows.slice(0, 5), total = rows.reduce((s, r) => s + r.n, 0);
-        return h("section", { class: "a-card" }, h("h2", {}, c.name, h("a", { href: "#results", onclick: null }, total + (total === 1 ? " vote" : " votes"))),
+        return h("section", { class: "a-card" }, h("h2", {}, c.name, h("span", { class: "muted", style: "font-size:var(--t-0);font-weight:400" }, total + (total === 1 ? " vote" : " votes"))),
           top.length ? h("ol", {}, top.map((r) => h("li", {}, h("span", {}, name(r.nominee)), h("span", { class: "num" }, r.n), h("span", { class: "t2" }, h("i", { style: "width:" + Math.round(r.n / top[0].n * 100) + "%" }))))) : h("p", { class: "empty" }, "No votes in this category yet."));
       })));
   }
