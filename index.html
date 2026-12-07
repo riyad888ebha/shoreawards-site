@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ShoreSMP Streamer Awards</title>
+<meta name="description" content="Vote for the creators who make the ShoreSMP community special.">
+<meta name="theme-color" content="#08224a">
+<link rel="icon" href="favicon.ico" sizes="48x48">
+<link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="assets/icon-192.png">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<link rel="manifest" href="site.webmanifest">
+<meta property="og:type" content="website">
+<meta property="og:title" content="ShoreSMP Streamer Awards">
+<meta property="og:description" content="Eleven categories, one ballot each. Pick who earns it.">
+<meta property="og:image" content="https://sheduxdevworks.github.io/shoreawards-site/assets/og-image.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preload" href="fonts/familjen.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<a class="skip" href="vote/">Skip to voting</a>
+<header class="hero">
+  <div class="wrap">
+    <div class="topbar">
+      <a class="brand" href="#"><img src="assets/shore-mark.webp" alt="" width="40" height="40">ShoreSMP</a>
+      <nav aria-label="Page"><a class="btn sm" href="#cats">Categories</a><a class="btn sm primary" href="vote/">Vote</a></nav>
+    </div>
+    <div class="hero-in">
+      <picture><source srcset="assets/wordmark.avif" type="image/avif"><img class="wordmark" src="assets/wordmark.webp" alt="Shore SMP" width="800" height="167"></picture>
+      <h1>Streamer Awards</h1>
+      <p class="lead">Eleven categories, one ballot each. Pick who earns it.</p>
+      <div class="cd" id="cd" role="timer" aria-label="Time left to vote" hidden></div>
+      <p class="closing" id="closing" hidden></p>
+      <div class="row"><a class="btn primary" id="start" href="vote/" hidden>Start voting</a><a class="btn link" href="#cats">See the categories</a></div>
+    </div>
+  </div>
+</header>
+
+<main>
+  <section class="cats" id="cats"><div class="wrap"><h2>Categories</h2><ol class="rows" id="catlist"><li class="skel"></li></ol></div></section></main>
+
+<div class="foot__crest" aria-hidden="true"><span class="foot__word" id="fword"></span><span class="foot__sea"><canvas id="fsea"></canvas></span></div>
+<footer class="foot">
+  <div class="wrap">
+    <div class="foot__top">
+      <div class="foot__brand">
+        <span class="brand"><img src="assets/shore-mark.webp" alt="" width="32" height="32">ShoreSMP</span>
+        <p class="foot__line">Streamer Awards, voted by the community that plays here.</p>
+        <a class="foot__link" href="https://discord.gg/shoresmp" target="_blank" rel="noopener noreferrer">Our Discord server</a>
+      </div>
+      <nav class="foot__cols" aria-label="Footer links">
+        <div><p class="foot__h">Awards</p><ul><li><a href="#cats">Categories</a></li><li><a href="vote/">Cast your votes</a></li></ul></div>
+        <div><p class="foot__h">Server</p><ul><li><a href="https://www.shoresmp.net" target="_blank" rel="noopener noreferrer">shoresmp.net</a></li><li><a href="https://store.shoresmp.net" target="_blank" rel="noopener noreferrer">Store</a></li></ul></div>
+        <div><p class="foot__h">Connect</p><ul><li><a href="https://discord.gg/shoresmp" target="_blank" rel="noopener noreferrer">Discord</a></li></ul></div>
+      </nav>
+    </div>
+    <div class="foot__base">
+      <p class="foot__legal">&copy; 2026 ShoreSMP. Not an official Minecraft product.</p>
+      <a class="credit" href="https://discord.gg/NKb8SDRkTV" target="_blank" rel="noopener noreferrer" aria-label="sheduxdev works on Discord"><span class="credit__by">Built by</span><svg class="credit__mark" viewBox="150 78 262 352" aria-hidden="true"><path d="M316.6 150 A70 70 0 1 0 256 255 A70 70 0 1 1 195.4 360" fill="none" stroke="currentColor" stroke-width="54" stroke-linecap="round" stroke-linejoin="round"/><circle cx="388" cy="372" r="14" fill="currentColor"/></svg><span class="credit__name">sheduxdev <span>works</span></span></a>
+    </div>
+  </div>
+</footer>
+
+<script src="vendor/supabase.js"></script>
+<script src="config.js"></script>
+<script src="app.js"></script>
+<script src="crest.js"></script>
+</body>
+</html>

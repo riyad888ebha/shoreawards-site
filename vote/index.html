@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<base href="../">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Cast your votes · ShoreSMP Streamer Awards</title>
+<meta name="description" content="Cast your ShoreSMP Streamer Awards ballot, one category at a time.">
+<meta name="theme-color" content="#08224a">
+<link rel="icon" href="favicon.ico" sizes="48x48">
+<link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="assets/icon-192.png">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<link rel="manifest" href="site.webmanifest">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Cast your votes · ShoreSMP Streamer Awards">
+<meta property="og:description" content="Cast your ShoreSMP Streamer Awards ballot, one category at a time.">
+<meta property="og:image" content="https://sheduxdevworks.github.io/shoreawards-site/assets/og-image.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preload" href="fonts/familjen.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="vote.css">
+</head>
+<body class="vp">
+<header class="vp-top">
+  <a class="vp-brand" href="./" aria-label="Back to the awards home"><img src="assets/shore-mark.webp" alt="" width="36" height="36"></a>
+  <div class="seg" id="seg" role="progressbar" aria-label="Ballot progress" aria-valuemin="0" aria-valuemax="11" aria-valuenow="0"></div>
+  <a class="btn link" href="./">Exit</a>
+</header>
+<main class="stage" id="stage"><div class="slide" id="slide" aria-live="polite"><div class="skel"></div></div></main>
+<footer class="vp-bar" id="bar"></footer>
+<script src="vendor/supabase.js"></script>
+<script src="vendor/anime.js"></script>
+<script src="config.js"></script>
+<script src="vote.js"></script>
+</body>
+</html>
